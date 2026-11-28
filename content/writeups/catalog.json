@@ -1225,5 +1225,31 @@
     "format": "markdown",
     "archivePath": null,
     "readingMinutes": 15
+  },
+  {
+    "slug": "overpass-high-water",
+    "title": "High Water",
+    "category": "IoT",
+    "difficulty": null,
+    "points": "386",
+    "summary": "An industrial simulator shows why a pump station’s safety protections must hold even when maintenance access is compromised.",
+    "tags": [
+      "Industrial control systems",
+      "OPC UA",
+      "Process safety"
+    ],
+    "skills": [
+      "OT security",
+      "Evidence review",
+      "Defense in depth"
+    ],
+    "collection": "OVERPASS 2026",
+    "collectionId": "overpass-2026",
+    "date": null,
+    "solves": null,
+    "source": "content/writeups/overpass-high-water/README.md",
+    "format": "markdown",
+    "archivePath": null,
+    "readingMinutes": 2
   }
 ]
