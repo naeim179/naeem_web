@@ -1,0 +1,19 @@
+{
+  "sourceUploads": [
+    "incident-brief.md",
+    "high_water_recon.py",
+    "High_Water_CTF_Writeup.docx"
+  ],
+  "sourceUploadsSHA256": {
+    "incident-brief.md": "7f7daba1c1db424b6954dde5630417525ea561e7d1048b0c1bee8fe567c6a009",
+    "high_water_recon.py": "2ed2be1a64a15f22ca657c8bf4d1cfa56d188398c50f23ab58845448299bb439",
+    "High_Water_CTF_Writeup.docx": "662b5b02808888ed639e29a2b65da3c1cc88430ab8ce162de5252e616b02548a"
+  },
+  "preservedFilesSHA256": {},
+  "notes": [
+    "The source checks covered the supplied incident brief, the report, the embedded terminal capture, and the inspection script.",
+    "The terminal capture confirms the completion indicator and 302 seconds above the overflow threshold.",
+    "Static review identifies the attached utility as read-only inspection. The control example in the report is a reconstruction.",
+    "The public reading edition contains a defensive case study. Source uploads and operational details are not included."
+  ]
+}
