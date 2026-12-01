@@ -1251,17 +1251,6 @@
     "format": "markdown",
     "archivePath": null,
     "readingMinutes": 2,
-    "attachments": [
-      {
-        "name": "high_water_recon.py",
-        "order": 2,
-        "note": ""
-      },
-      {
-        "name": "High_Water_CTF_Writeup.docx",
-        "order": 3,
-        "note": ""
-      }
-    ]
+    "attachments": []
   }
 ]

@@ -32,6 +32,8 @@ for (const entry of catalog) {
     source,
     new URL(`${entry.slug}/`, writeupFiles),
     { recursive: true, filter: (file) =>
-      !file.endsWith("/overpass-high-water/High_Water_CTF_Writeup.docx") },
+      !["High_Water_CTF_Writeup.docx", "high_water_recon.py"].some(
+        (name) => file.endsWith(`/overpass-high-water/${name}`),
+      ) },
   );
 }
