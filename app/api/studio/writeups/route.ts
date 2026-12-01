@@ -126,8 +126,8 @@ export async function POST(request: NextRequest) {
         }
       }
       changes.push({ path: catalogPath, content: Buffer.from(JSON.stringify(catalog, null, 2) + "\n") });
-      const pr = await draftRequest(token, `studio/manage-${entry.slug}-${crypto.randomUUID()}`, sha, state.tree, changes, entry.title, deleting ? "Delete" : "Edit");
-      return Response.json({ url: pr.html_url });
+      const commit = await publish(token, sha, state.tree, changes, entry.title, deleting ? "Delete" : "Edit");
+      return Response.json({ url: commit.html_url, revision: commit.sha });
     }
     const title = textField(data, "title", 100);
     const collection = textField(data, "collection", 90);
@@ -158,11 +158,10 @@ export async function POST(request: NextRequest) {
       names.add(name.toLowerCase());
     }
     const token = process.env.STUDIO_GITHUB_TOKEN!;
-    const branch = `studio/${slug}-${Date.now()}`;
     const base = await github(token, "git/ref/heads/main");
     const baseSha = base.object.sha as string;
     const baseCommit = await github(token, `git/commits/${baseSha}`);
-    const catalogFile = await github(token, "contents/content/writeups/catalog.json?ref=main");
+    const catalogFile = await github(token, `contents/content/writeups/catalog.json?ref=${baseSha}`);
     const catalog = JSON.parse(Buffer.from(catalogFile.content, "base64").toString("utf8")) as Record<string, unknown>[];
     if (catalog.some((entry) => entry.slug === slug)) throw new Error("This challenge already exists in the library.");
     const entry = {
@@ -180,16 +179,16 @@ export async function POST(request: NextRequest) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 100);
       uploadFiles.push({ path: `content/writeups/${slug}/${safeName}`, content: Buffer.from(await file.arrayBuffer()) });
     }
-    const pr = await draftRequest(token, branch, baseSha, baseCommit.tree.sha, uploadFiles, title, "Add");
-    return Response.json({ url: pr.html_url });
+    const commit = await publish(token, baseSha, baseCommit.tree.sha, uploadFiles, title, "Add");
+    return Response.json({ url: commit.html_url, revision: commit.sha });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not create the draft.";
-    const safe = message.startsWith("GitHub ") ? "GitHub rejected the draft. Check repository access and try again." : message;
+    const message = error instanceof Error ? error.message : "Could not publish the change.";
+    const safe = message.startsWith("GitHub ") ? "GitHub rejected the change. Reload the writeup and check repository write access." : message;
     return Response.json({ error: safe }, { status: 400 });
   }
 }
 
-async function draftRequest(token: string, branch: string, baseSha: string, baseTree: string, uploadFiles: Change[], title: string, action: "Add" | "Edit" | "Delete") {
+async function publish(token: string, baseSha: string, baseTree: string, uploadFiles: Change[], title: string, action: "Add" | "Edit" | "Delete") {
     const treeItems = [];
     for (const file of uploadFiles) {
       if (file.content === null) { treeItems.push({ path: file.path, mode: "100644", type: "blob", sha: null }); continue; }
@@ -198,7 +197,6 @@ async function draftRequest(token: string, branch: string, baseSha: string, base
     }
     const tree = await github(token, "git/trees", { method: "POST", body: JSON.stringify({ base_tree: baseTree, tree: treeItems }) });
     const commit = await github(token, "git/commits", { method: "POST", body: JSON.stringify({ message: `${action} ${title} writeup`, tree: tree.sha, parents: [baseSha] }) });
-    await github(token, "git/refs", { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }) });
-    const pr = await github(token, "pulls", { method: "POST", body: JSON.stringify({ title: `${action} ${title} writeup`, head: branch, base: "main", draft: true, body: `${action} ${title}.\n\nReview the Markdown and attachments, then mark ready and merge to publish.` }) });
-    return pr;
+    await github(token, "git/refs/heads/main", { method: "PATCH", body: JSON.stringify({ sha: commit.sha, force: false }) });
+    return commit;
 }

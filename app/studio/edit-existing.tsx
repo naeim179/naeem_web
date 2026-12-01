@@ -30,7 +30,7 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "delete") {
-      if (!window.confirm("Create a draft to delete this writeup and all its dedicated files?")) return;
+      if (!window.confirm("Permanently delete this writeup and all its dedicated files?")) return;
       data.set("action","delete"); data.set("confirm",slug);
     }
     setBusy(true); setError(""); setUrl("");
@@ -38,8 +38,10 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
       const response = await fetch("/api/studio/writeups", { method: "POST", body: data });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      if (data.get("action") === "delete") await load("");
+      else await load(slug);
       setUrl(result.url);
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not save draft."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not publish changes."); }
     finally { setBusy(false); }
   }
   return <form className="studio-form" onSubmit={save}>
@@ -64,11 +66,11 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
         <label>Add files<input name="attachments" type="file" multiple /></label>
         <small>Up to five uploads, 2 MB per file and 3 MB combined.</small>
       </fieldset>
-      <button className="studio-button" disabled={busy}>Create edit request</button>
-      <button className="studio-button secondary" value="delete" formNoValidate disabled={busy}>Request deletion of writeup</button>
+      <button className="studio-button" disabled={busy}>Save and publish</button>
+      <button className="studio-button secondary" value="delete" formNoValidate disabled={busy}>Delete writeup</button>
     </>}
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}
-    {url && <a href={url} rel="noopener noreferrer" target="_blank">Review edit on GitHub</a>}
+    {url && <a href={url} rel="noopener noreferrer" target="_blank">Saved. View commit on GitHub</a>}
   </form>;
 }

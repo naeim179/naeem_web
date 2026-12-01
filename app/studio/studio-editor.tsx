@@ -36,9 +36,9 @@ export default function StudioEditor() {
     <label>Writeup in Markdown<textarea name="body" rows={18} required minLength={80} maxLength={100000} placeholder="# Challenge title\n\n## Approach\n..." /></label>
     <label>Supporting files (optional, up to 5 files of 2 MB each, 3 MB combined)<input name="attachments" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.md,.txt,.py,.zip,.wav,.docx" /></label>
     <button type="button" className="studio-button secondary" onClick={togglePreview}>{preview ? "Hide preview" : "Preview draft"}</button>
-    {preview && <div className="studio-preview"><h2>{draft.title || "Untitled writeup"}</h2><p>{draft.summary || "No summary yet."}</p><pre>{draft.body || "No content yet."}</pre><p>Markdown formatting and attachments can be reviewed in the GitHub draft before publication.</p></div>}
-    <button type="submit" className="studio-button" disabled={busy}>{busy ? "Submitting…" : "Create publishing request"}</button>
+    {preview && <div className="studio-preview"><h2>{draft.title || "Untitled writeup"}</h2><p>{draft.summary || "No summary yet."}</p><pre>{draft.body || "No content yet."}</pre></div>}
+    <button type="submit" className="studio-button" disabled={busy}>{busy ? "Submitting…" : "Publish writeup"}</button>
     {result.error && <p role="alert">{result.error}</p>}
-    {result.url && <p role="status">Draft created: <a href={result.url} target="_blank" rel="noopener noreferrer">Review on GitHub</a></p>}
+    {result.url && <p role="status">Saved. Deployment will update the site. <a href={result.url} target="_blank" rel="noopener noreferrer">View commit</a></p>}
   </form>;
 }

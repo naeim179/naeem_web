@@ -30,7 +30,7 @@ export default async function StudioPage() {
       <h1>Writeup studio</h1>
       <EditExisting entries={writeups.map(({slug, title, collection, format}) => ({slug, title, collection, format}))} />
       <h2>Add a writeup</h2>
-      <p>Add a readable casefile to the portfolio. Review your draft before creating a publishing request.</p>
+      <p>Add a readable casefile to the portfolio. Publishing saves directly to the production branch.</p>
       <StudioEditor />
     </div>
   );
