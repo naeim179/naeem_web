@@ -27,14 +27,36 @@ function textField(data: FormData, name: string, limit: number) {
 function slugify(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
 }
+type Change = { path: string; content: Buffer | null };
+const catalogPath = "content/writeups/catalog.json";
+
+async function snapshot(token: string, slug: string) {
+  const base = await github(token, "git/ref/heads/main");
+  const sha: string = base.object.sha;
+  const [tree, catalogFile] = await Promise.all([
+    github(token, `git/trees/${sha}?recursive=1`),
+    github(token, `contents/${catalogPath}?ref=${sha}`),
+  ]);
+  if (tree.truncated) throw new Error("Could not load the complete file list.");
+  const catalog: NonNullable<ReturnType<typeof getWriteup>>[] = JSON.parse(Buffer.from(catalogFile.content, "base64").toString("utf8"));
+  const entry = catalog.find(item => item.slug === slug);
+  if (!entry) throw new Error("Unknown writeup.");
+  const prefix = `content/writeups/${slug}/`;
+  const paths = (tree.tree as {path: string; type: string}[])
+    .filter(item => item.type === "blob" && item.path.startsWith(prefix) && item.path !== entry.source)
+    .map(item => item.path.slice(prefix.length));
+  return { sha, tree: tree.sha as string, entry, catalog, paths, prefix };
+}
 export async function GET(request: NextRequest) {
   if (!studioConfigured || (await auth())?.user?.id !== "130230895")
     return Response.json({ error: "Access denied." }, { status: 403 });
   const entry = getWriteup(request.nextUrl.searchParams.get("slug") || "");
   if (!entry) return Response.json({ error: "Unknown writeup." }, { status: 404 });
   try {
-    const file = await github(process.env.STUDIO_GITHUB_TOKEN!, `contents/${entry.source}?ref=main`);
-    return Response.json({ body: Buffer.from(file.content, "base64").toString("utf8"), revision: file.sha }, { headers: { "Cache-Control": "private, no-store" } });
+    const token = process.env.STUDIO_GITHUB_TOKEN!;
+    const state = await snapshot(token, entry.slug);
+    const file = await github(token, `contents/${state.entry.source}?ref=${state.sha}`);
+    return Response.json({ body: Buffer.from(file.content, "base64").toString("utf8"), revision: state.sha, details: state.entry, files: state.paths }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return Response.json({ error: "Could not load the source from GitHub." }, { status: 502 });
   }
@@ -51,18 +73,60 @@ export async function POST(request: NextRequest) {
   try {
     const data = await request.formData();
     if (data.has("editSlug")) {
-      const entry = getWriteup(textField(data, "editSlug", 160));
-      if (!entry) throw new Error("Unknown writeup.");
-      const body = data.get("body");
-      if (typeof body !== "string" || !body.trim() || body.length > 500000) throw new Error("Invalid writeup content.");
       const token = process.env.STUDIO_GITHUB_TOKEN!;
-      const base = await github(token, "git/ref/heads/main");
-      const sha = base.object.sha;
-      const file = await github(token, `contents/${entry.source}?ref=${sha}`);
-      if (file.sha !== data.get("revision")) return Response.json({ error: "The published source changed. Reload before editing." }, { status: 409 });
-      if (Buffer.from(file.content, "base64").toString("utf8").replace(/\r\n/g, "\n") === body.replace(/\r\n/g, "\n")) throw new Error("Make a change before submitting.");
-      const commit = await github(token, `git/commits/${sha}`);
-      const pr = await draftRequest(token, `studio/edit-${entry.slug}-${crypto.randomUUID()}`, sha, commit.tree.sha, [{ path: entry.source, content: Buffer.from(body.replace(/\r\n/g, "\n")) }], entry.title, "Edit");
+      const state = await snapshot(token, textField(data, "editSlug", 160));
+      const {entry, catalog, prefix, paths, sha} = state;
+      if (sha !== data.get("revision")) return Response.json({ error: "The repository changed. Reload before editing." }, { status: 409 });
+      const changes: Change[] = [];
+      const deleting = data.get("action") === "delete";
+      if (deleting) {
+        if (data.get("confirm") !== entry.slug) throw new Error("Confirm the selected writeup before deletion.");
+        catalog.splice(catalog.indexOf(entry), 1);
+        for (const name of paths) changes.push({ path: prefix + name, content: null });
+        changes.push({ path: entry.source, content: null });
+      } else {
+        const optional = (key: string, max: number) => String(data.get(key) ?? "").trim().slice(0, max) || null;
+        const numbers = (key: string) => {
+          const value = optional(key, 20);
+          if (value && !/^\d+$/.test(value)) throw new Error("Invalid " + key);
+          return value;
+        };
+        const collection = textField(data, "collection", 90);
+        if (collection !== entry.collection) {
+          const id = catalog.find(item => item.collection === collection)?.collectionId || slugify(collection);
+          if (!id) throw new Error("Invalid competition name.");
+          entry.collectionId = id;
+        }
+        Object.assign(entry, {title: textField(data,"title",100), collection, category: textField(data,"category",50),
+          summary: textField(data,"summary",1200), difficulty: optional("difficulty",40), date: optional("date",10),
+          points: numbers("points"), solves: numbers("solves"),
+          tags: (optional("tags",2000) || "").split(",").map(s => s.trim()).filter(Boolean),
+          skills: (optional("skills",2000) || "").split(",").map(s => s.trim()).filter(Boolean)});
+        if (entry.date && !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) throw new Error("Invalid date.");
+        const body = textField(data, "body", 500000).replace(/\r\n/g,"\n");
+        changes.push({path: entry.source, content: Buffer.from(body + "\n")});
+        const removals = new Set(data.getAll("remove").map(String));
+        const destinations = new Set<string>();
+        let total = 0;
+        for (const [key, file] of data) {
+          if (!(file instanceof File) || !file.size) continue;
+          const replace = key.startsWith("replace:");
+          const name = replace ? key.slice(8) : file.name;
+          if (replace ? !paths.includes(name) : key !== "attachments" || !/^[a-zA-Z0-9_-][a-zA-Z0-9._ -]{0,99}$/.test(name) || paths.includes(name) || !allowedExtensions.has(name.split(".").pop()?.toLowerCase() || ""))
+            throw new Error("Invalid attachment name or destination. Use the replacement control for existing files.");
+          if (prefix + name === entry.source || destinations.has(name) || removals.has(name)) throw new Error("Conflicting file changes.");
+          destinations.add(name);
+          total += file.size;
+          if (destinations.size > 5 || file.size > maxFileSize || total > 3 * 1024 * 1024) throw new Error("Upload limit exceeded.");
+          changes.push({ path: prefix + name, content: Buffer.from(await file.arrayBuffer()) });
+        }
+        for (const name of removals) {
+          if (!paths.includes(name)) throw new Error("Unknown attachment.");
+          changes.push({ path: prefix + name, content: null });
+        }
+      }
+      changes.push({ path: catalogPath, content: Buffer.from(JSON.stringify(catalog, null, 2) + "\n") });
+      const pr = await draftRequest(token, `studio/manage-${entry.slug}-${crypto.randomUUID()}`, sha, state.tree, changes, entry.title, deleting ? "Delete" : "Edit");
       return Response.json({ url: pr.html_url });
     }
     const title = textField(data, "title", 100);
@@ -125,9 +189,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function draftRequest(token: string, branch: string, baseSha: string, baseTree: string, uploadFiles: {path: string; content: Buffer}[], title: string, action: "Add" | "Edit") {
+async function draftRequest(token: string, branch: string, baseSha: string, baseTree: string, uploadFiles: Change[], title: string, action: "Add" | "Edit" | "Delete") {
     const treeItems = [];
     for (const file of uploadFiles) {
+      if (file.content === null) { treeItems.push({ path: file.path, mode: "100644", type: "blob", sha: null }); continue; }
       const blob = await github(token, "git/blobs", { method: "POST", body: JSON.stringify({ content: file.content.toString("base64"), encoding: "base64" }) });
       treeItems.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
     }

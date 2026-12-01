@@ -1,11 +1,15 @@
 "use client";
 import { useState, type FormEvent } from "react";
 
+import type { Writeup } from "@/lib/writeups";
+
 type Entry = { slug: string; title: string; collection: string; format: string };
 export default function EditExisting({ entries }: { entries: Entry[] }) {
   const [slug, setSlug] = useState("");
   const [body, setBody] = useState("");
   const [revision, setRevision] = useState("");
+  const [details, setDetails] = useState<Writeup>();
+  const [files, setFiles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [url, setUrl] = useState("");
@@ -18,13 +22,17 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
       const response = await fetch("/api/studio/writeups?slug=" + encodeURIComponent(value));
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      setBody(data.body); setRevision(data.revision);
+      setDetails(data.details); setFiles(data.files); setBody(data.body); setRevision(data.revision);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load writeup."); }
     finally { setBusy(false); }
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "delete") {
+      if (!window.confirm("Create a draft to delete this writeup and all its dedicated files?")) return;
+      data.set("action","delete"); data.set("confirm",slug);
+    }
     setBusy(true); setError(""); setUrl("");
     try {
       const response = await fetch("/api/studio/writeups", { method: "POST", body: data });
@@ -42,10 +50,22 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
       <option value="">Select a writeup</option>
       {entries.map(e => <option key={e.slug} value={e.slug}>{e.collection} · {e.title}</option>)}
     </select></label>
-    {revision && <>
+    {revision && details && <>
       <input type="hidden" name="revision" value={revision} />
+      {(["title","collection","category","difficulty","date","points","solves","tags","skills"] as const).map(key =>
+        <label key={key}>{key}<input name={key} type={key === "date" ? "date" : "text"} defaultValue={Array.isArray(details[key]) ? (details[key] as string[]).join(", ") : String(details[key] ?? "")} /></label>)}
+      <label>Summary<textarea name="summary" defaultValue={details.summary} /></label>
       <label>{entries.find(e => e.slug === slug)?.format === "html" ? "HTML source" : "Markdown source"}<textarea name="body" rows={20} required value={body} onChange={e => setBody(e.target.value)} /></label>
+      <fieldset><legend>Attachments</legend>
+        {files.map(name => <div key={name}><strong>{name}</strong>
+          <label>Replace file<input type="file" name={"replace:" + name} /></label>
+          <label><input type="checkbox" name="remove" value={name} /> Remove file</label>
+        </div>)}
+        <label>Add files<input name="attachments" type="file" multiple /></label>
+        <small>Up to five uploads, 2 MB per file and 3 MB combined.</small>
+      </fieldset>
       <button className="studio-button" disabled={busy}>Create edit request</button>
+      <button className="studio-button secondary" value="delete" formNoValidate disabled={busy}>Request deletion of writeup</button>
     </>}
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}

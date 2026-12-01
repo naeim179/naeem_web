@@ -1,7 +1,9 @@
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, rm, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 const archive = new URL("../public/archive/", import.meta.url);
+await rm(archive, { recursive: true, force: true });
 await mkdir(archive, { recursive: true });
 await cp(new URL("../legacy/ctf-portfolio/", import.meta.url), archive, {
   recursive: true,
@@ -14,6 +16,7 @@ console.log(`Prepared legacy archive in ${fileURLToPath(archive)}`);
 
 // Markdown writeup folders are the only editable asset source for new casefiles.
 const writeupFiles = new URL("../public/writeup-files/", import.meta.url);
+await rm(writeupFiles, { recursive: true, force: true });
 await mkdir(writeupFiles, { recursive: true });
 const catalog = JSON.parse(
   await readFile(
@@ -21,9 +24,12 @@ const catalog = JSON.parse(
     "utf8",
   ),
 );
-for (const entry of catalog.filter((entry) => entry.format === "markdown")) {
+for (const entry of catalog) {
+  const folder = entry.format === "markdown" ? dirname(entry.source) : `content/writeups/${entry.slug}`;
+  const source = new URL(`../${folder}/`, import.meta.url);
+  if (!existsSync(source)) continue;
   await cp(
-    new URL(`../${dirname(entry.source)}/`, import.meta.url),
+    source,
     new URL(`${entry.slug}/`, writeupFiles),
     { recursive: true },
   );
