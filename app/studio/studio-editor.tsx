@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
 
-type Result = { url?: string; error?: string };
+type Result = { url?: string; deployment?: string; error?: string };
 export default function StudioEditor() {
   const [result, setResult] = useState<Result>({});
   const [busy, setBusy] = useState(false);
@@ -39,6 +39,6 @@ export default function StudioEditor() {
     {preview && <div className="studio-preview"><h2>{draft.title || "Untitled writeup"}</h2><p>{draft.summary || "No summary yet."}</p><pre>{draft.body || "No content yet."}</pre></div>}
     <button type="submit" className="studio-button" disabled={busy}>{busy ? "Submitting…" : "Publish writeup"}</button>
     {result.error && <p role="alert">{result.error}</p>}
-    {result.url && <p role="status">Saved. Deployment will update the site. <a href={result.url} target="_blank" rel="noopener noreferrer">View commit</a></p>}
+    {result.url && <p role="status">{result.deployment === "queued" ? "Saved to GitHub. Vercel queued the deployment." : "Saved to GitHub. Studio could not confirm a Vercel deployment."} <a href={result.url} target="_blank" rel="noopener noreferrer">View commit</a></p>}
   </form>;
 }

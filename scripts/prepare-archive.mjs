@@ -31,6 +31,7 @@ for (const entry of catalog) {
   await cp(
     source,
     new URL(`${entry.slug}/`, writeupFiles),
-    { recursive: true },
+    { recursive: true, filter: (file) =>
+      !file.endsWith("/overpass-high-water/High_Water_CTF_Writeup.docx") },
   );
 }

@@ -12,6 +12,7 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
   const [files, setFiles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
   const [url, setUrl] = useState("");
 
   async function load(value: string) {
@@ -41,6 +42,7 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
       if (data.get("action") === "delete") await load("");
       else await load(slug);
       setUrl(result.url);
+      setStatus(result.deployment === "queued" ? "Saved to GitHub. Vercel queued the deployment." : "Saved to GitHub. Studio could not confirm a Vercel deployment.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not publish changes."); }
     finally { setBusy(false); }
   }
@@ -71,6 +73,6 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
     </>}
     {busy && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}
-    {url && <a href={url} rel="noopener noreferrer" target="_blank">Saved. View commit on GitHub</a>}
+    {url && <p role="status">{status} <a href={url} rel="noopener noreferrer" target="_blank">View commit</a></p>}
   </form>;
 }

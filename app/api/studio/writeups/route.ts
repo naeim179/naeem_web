@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
       }
       changes.push({ path: catalogPath, content: Buffer.from(JSON.stringify(catalog, null, 2) + "\n") });
       const commit = await publish(token, sha, state.tree, changes, entry.title, deleting ? "Delete" : "Edit");
-      return Response.json({ url: commit.html_url, revision: commit.sha });
+      return Response.json({ url: commit.html_url, revision: commit.sha, deployment: await triggerDeployment() });
     }
     const title = textField(data, "title", 100);
     const collection = textField(data, "collection", 90);
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
       uploadFiles.push({ path: `content/writeups/${slug}/${safeName}`, content: Buffer.from(await file.arrayBuffer()) });
     }
     const commit = await publish(token, baseSha, baseCommit.tree.sha, uploadFiles, title, "Add");
-    return Response.json({ url: commit.html_url, revision: commit.sha });
+    return Response.json({ url: commit.html_url, revision: commit.sha, deployment: await triggerDeployment() });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not publish the change.";
     const safe = message.startsWith("GitHub ") ? "GitHub rejected the change. Reload the writeup and check repository write access." : message;
@@ -199,4 +199,18 @@ async function publish(token: string, baseSha: string, baseTree: string, uploadF
     const commit = await github(token, "git/commits", { method: "POST", body: JSON.stringify({ message: `${action} ${title} writeup`, tree: tree.sha, parents: [baseSha] }) });
     await github(token, "git/refs/heads/main", { method: "PATCH", body: JSON.stringify({ sha: commit.sha, force: false }) });
     return commit;
+}
+
+async function triggerDeployment() {
+  const hook = process.env.STUDIO_DEPLOY_HOOK;
+  if (!hook) return "unconfigured";
+  try {
+    const endpoint = new URL(hook);
+    if (endpoint.origin !== "https://api.vercel.com" || !endpoint.pathname.startsWith("/v1/integrations/deploy/"))
+      return "failed";
+    const response = await fetch(endpoint, { method: "POST", redirect: "error", signal: AbortSignal.timeout(8000) });
+    return response.ok ? "queued" : "failed";
+  } catch {
+    return "failed";
+  }
 }
