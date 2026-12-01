@@ -115,6 +115,16 @@ export default async function WriteupPage({
         </aside>
         <article className="writeup-prose">
           {renderWriteup(w, document)}
+          {Boolean(w.attachments?.length) && <section className="writeup-downloads">
+            <h2>Attachments</h2>
+            {[...w.attachments!].sort((a, b) => a.order - b.order).map(file =>
+              <div key={file.name}>
+                {file.note && <p>{file.note}</p>}
+                <a className="text-link" href={`/writeup-files/${w.slug}/${file.name.split("/").map(encodeURIComponent).join("/")}`} download>
+                  {file.name} <Arrow />
+                </a>
+              </div>)}
+          </section>}
           {w.slug === "jordansec-the-will" ? (
             <div className="writeup-downloads">
               <h2>Solution files</h2>

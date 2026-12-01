@@ -3,6 +3,8 @@ import { useState, type FormEvent } from "react";
 
 import type { Writeup } from "@/lib/writeups";
 
+import { AttachmentDetails, NewAttachments } from "./attachment-fields";
+
 type Entry = { slug: string; title: string; collection: string; format: string };
 export default function EditExisting({ entries }: { entries: Entry[] }) {
   const [slug, setSlug] = useState("");
@@ -61,12 +63,12 @@ export default function EditExisting({ entries }: { entries: Entry[] }) {
       <label>Summary<textarea name="summary" defaultValue={details.summary} /></label>
       <label>{entries.find(e => e.slug === slug)?.format === "html" ? "HTML source" : "Markdown source"}<textarea name="body" rows={20} required value={body} onChange={e => setBody(e.target.value)} /></label>
       <fieldset><legend>Attachments</legend>
-        {files.map(name => <div key={name}><strong>{name}</strong>
+        {files.map((name, index) => <div key={name}><strong>{name}</strong>
+          <AttachmentDetails id={name} position={index + 1} saved={details.attachments?.find(file => file.name === name)} />
           <label>Replace file<input type="file" name={"replace:" + name} /></label>
           <label><input type="checkbox" name="remove" value={name} /> Remove file</label>
         </div>)}
-        <label>Add files<input name="attachments" type="file" multiple /></label>
-        <small>Up to five uploads, 2 MB per file and 3 MB combined.</small>
+        <NewAttachments start={Math.max(files.length, ...(details.attachments ?? []).map(file => file.order)) + 1} />
       </fieldset>
       <button className="studio-button" disabled={busy}>Save and publish</button>
       <button className="studio-button secondary" value="delete" formNoValidate disabled={busy}>Delete writeup</button>

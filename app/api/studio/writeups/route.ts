@@ -1,5 +1,5 @@
 import { auth, studioConfigured } from "@/auth";
-import { getWriteup } from "@/lib/writeups";
+import { getWriteup, type WriteupAttachment } from "@/lib/writeups";
 import type { NextRequest } from "next/server";
 
 
@@ -47,6 +47,13 @@ async function snapshot(token: string, slug: string) {
     .map(item => item.path.slice(prefix.length));
   return { sha, tree: tree.sha as string, entry, catalog, paths, prefix };
 }
+function attachmentDetails(data: FormData, id: string, name: string): WriteupAttachment[] {
+  if (!data.has(`show:${id}`)) return [];
+  const order = Number(data.get(`order:${id}`));
+  if (!Number.isInteger(order) || order < 1 || order > 9999) throw new Error("Enter a valid attachment order.");
+  return [{ name, order, note: String(data.get(`note:${id}`) ?? "").trim().slice(0, 400) }];
+}
+
 export async function GET(request: NextRequest) {
   if (!studioConfigured || (await auth())?.user?.id !== "130230895")
     return Response.json({ error: "Access denied." }, { status: 403 });
@@ -107,6 +114,8 @@ export async function POST(request: NextRequest) {
         changes.push({path: entry.source, content: Buffer.from(body + "\n")});
         const removals = new Set(data.getAll("remove").map(String));
         const destinations = new Set<string>();
+        const attachments = paths.filter(name => !removals.has(name)).flatMap(name => attachmentDetails(data, name, name));
+        let uploadIndex = 0;
         let total = 0;
         for (const [key, file] of data) {
           if (!(file instanceof File) || !file.size) continue;
@@ -115,11 +124,13 @@ export async function POST(request: NextRequest) {
           if (replace ? !paths.includes(name) : key !== "attachments" || !/^[a-zA-Z0-9_-][a-zA-Z0-9._ -]{0,99}$/.test(name) || paths.includes(name) || !allowedExtensions.has(name.split(".").pop()?.toLowerCase() || ""))
             throw new Error("Invalid attachment name or destination. Use the replacement control for existing files.");
           if (prefix + name === entry.source || destinations.has(name) || removals.has(name)) throw new Error("Conflicting file changes.");
+          if (!replace) attachments.push(...attachmentDetails(data, `new:${uploadIndex++}`, name));
           destinations.add(name);
           total += file.size;
           if (destinations.size > 5 || file.size > maxFileSize || total > 3 * 1024 * 1024) throw new Error("Upload limit exceeded.");
           changes.push({ path: prefix + name, content: Buffer.from(await file.arrayBuffer()) });
         }
+        entry.attachments = attachments;
         for (const name of removals) {
           if (!paths.includes(name)) throw new Error("Unknown attachment.");
           changes.push({ path: prefix + name, content: null });
@@ -167,6 +178,7 @@ export async function POST(request: NextRequest) {
     const entry = {
       slug, title, collection, collectionId, category, difficulty, summary,
       tags: [], skills: [], date, points: typeof pointsRaw === "string" && pointsRaw ? pointsRaw : null,
+      attachments: files.flatMap((file, index) => attachmentDetails(data, `new:${index}`, file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 100))),
       solves: null, source: `content/writeups/${slug}/README.md`, format: "markdown", archivePath: null,
       readingMinutes: Math.max(1, Math.ceil(body.split(/\s+/).length / 200)),
     };

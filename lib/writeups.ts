@@ -1,5 +1,6 @@
 import catalog from "@/content/writeups/catalog.json";
-export type Writeup = (typeof catalog)[number];
+export type WriteupAttachment = { name: string; note: string; order: number };
+export type Writeup = (typeof catalog)[number] & { attachments?: WriteupAttachment[] };
 export const writeups: readonly Writeup[] = catalog;
 export const collections = [
   ...new Map(
