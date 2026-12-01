@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { auth, signIn, signOut, studioConfigured } from "@/auth";
+import { writeups } from "@/lib/writeups";
+import EditExisting from "./edit-existing";
 import StudioEditor from "./studio-editor";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +27,9 @@ export default async function StudioPage() {
       <div className="studio-topline"><span className="eyebrow">PRIVATE STUDIO</span>
         <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}><button type="submit">Sign out</button></form>
       </div>
-      <h1>Publish a writeup</h1>
+      <h1>Writeup studio</h1>
+      <EditExisting entries={writeups.map(({slug, title, collection, format}) => ({slug, title, collection, format}))} />
+      <h2>Add a writeup</h2>
       <p>Add a readable casefile to the portfolio. Review your draft before creating a publishing request.</p>
       <StudioEditor />
     </div>

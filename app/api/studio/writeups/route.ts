@@ -1,6 +1,7 @@
-import { getToken } from "next-auth/jwt";
+import { auth, studioConfigured } from "@/auth";
+import { getWriteup } from "@/lib/writeups";
 import type { NextRequest } from "next/server";
-import { studioConfigured } from "@/auth";
+
 
 export const runtime = "nodejs";
 const repo = "naeim179/naeem_web";
@@ -26,17 +27,44 @@ function textField(data: FormData, name: string, limit: number) {
 function slugify(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
 }
+export async function GET(request: NextRequest) {
+  if (!studioConfigured || (await auth())?.user?.id !== "130230895")
+    return Response.json({ error: "Access denied." }, { status: 403 });
+  const entry = getWriteup(request.nextUrl.searchParams.get("slug") || "");
+  if (!entry) return Response.json({ error: "Unknown writeup." }, { status: 404 });
+  try {
+    const file = await github(process.env.STUDIO_GITHUB_TOKEN!, `contents/${entry.source}?ref=main`);
+    return Response.json({ body: Buffer.from(file.content, "base64").toString("utf8"), revision: file.sha }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return Response.json({ error: "Could not load the source from GitHub." }, { status: 502 });
+  }
+}
 export async function POST(request: NextRequest) {
   if (!studioConfigured) return Response.json({ error: "Studio is not configured." }, { status: 404 });
   if (Number(request.headers.get("content-length") || 0) > 4 * 1024 * 1024)
     return Response.json({ error: "Upload exceeds the 4 MB request limit." }, { status: 413 });
-  const identity = await getToken({ req: request, secret: process.env.AUTH_SECRET });
-  if (identity?.ownerId !== "130230895")
+  const identity = await auth();
+  if (identity?.user?.id !== "130230895")
     return Response.json({ error: "Access denied." }, { status: 403 });
   if (request.headers.get("origin") !== request.nextUrl.origin)
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
   try {
     const data = await request.formData();
+    if (data.has("editSlug")) {
+      const entry = getWriteup(textField(data, "editSlug", 160));
+      if (!entry) throw new Error("Unknown writeup.");
+      const body = data.get("body");
+      if (typeof body !== "string" || !body.trim() || body.length > 500000) throw new Error("Invalid writeup content.");
+      const token = process.env.STUDIO_GITHUB_TOKEN!;
+      const base = await github(token, "git/ref/heads/main");
+      const sha = base.object.sha;
+      const file = await github(token, `contents/${entry.source}?ref=${sha}`);
+      if (file.sha !== data.get("revision")) return Response.json({ error: "The published source changed. Reload before editing." }, { status: 409 });
+      if (Buffer.from(file.content, "base64").toString("utf8").replace(/\r\n/g, "\n") === body.replace(/\r\n/g, "\n")) throw new Error("Make a change before submitting.");
+      const commit = await github(token, `git/commits/${sha}`);
+      const pr = await draftRequest(token, `studio/edit-${entry.slug}-${crypto.randomUUID()}`, sha, commit.tree.sha, [{ path: entry.source, content: Buffer.from(body.replace(/\r\n/g, "\n")) }], entry.title, "Edit");
+      return Response.json({ url: pr.html_url });
+    }
     const title = textField(data, "title", 100);
     const collection = textField(data, "collection", 90);
     const category = textField(data, "category", 30);
@@ -88,19 +116,24 @@ export async function POST(request: NextRequest) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 100);
       uploadFiles.push({ path: `content/writeups/${slug}/${safeName}`, content: Buffer.from(await file.arrayBuffer()) });
     }
-    const treeItems = [];
-    for (const file of uploadFiles) {
-      const blob = await github(token, "git/blobs", { method: "POST", body: JSON.stringify({ content: file.content.toString("base64"), encoding: "base64" }) });
-      treeItems.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
-    }
-    const tree = await github(token, "git/trees", { method: "POST", body: JSON.stringify({ base_tree: baseCommit.tree.sha, tree: treeItems }) });
-    const commit = await github(token, "git/commits", { method: "POST", body: JSON.stringify({ message: `Add ${title} writeup`, tree: tree.sha, parents: [baseSha] }) });
-    await github(token, "git/refs", { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }) });
-    const pr = await github(token, "pulls", { method: "POST", body: JSON.stringify({ title: `Publish ${title} writeup`, head: branch, base: "main", draft: true, body: `Adds ${title} (${category}) to ${collection}.\n\nReview the Markdown and attachments, then mark ready and merge to publish.` }) });
+    const pr = await draftRequest(token, branch, baseSha, baseCommit.tree.sha, uploadFiles, title, "Add");
     return Response.json({ url: pr.html_url });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not create the draft.";
     const safe = message.startsWith("GitHub ") ? "GitHub rejected the draft. Check repository access and try again." : message;
     return Response.json({ error: safe }, { status: 400 });
   }
+}
+
+async function draftRequest(token: string, branch: string, baseSha: string, baseTree: string, uploadFiles: {path: string; content: Buffer}[], title: string, action: "Add" | "Edit") {
+    const treeItems = [];
+    for (const file of uploadFiles) {
+      const blob = await github(token, "git/blobs", { method: "POST", body: JSON.stringify({ content: file.content.toString("base64"), encoding: "base64" }) });
+      treeItems.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
+    }
+    const tree = await github(token, "git/trees", { method: "POST", body: JSON.stringify({ base_tree: baseTree, tree: treeItems }) });
+    const commit = await github(token, "git/commits", { method: "POST", body: JSON.stringify({ message: `${action} ${title} writeup`, tree: tree.sha, parents: [baseSha] }) });
+    await github(token, "git/refs", { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }) });
+    const pr = await github(token, "pulls", { method: "POST", body: JSON.stringify({ title: `${action} ${title} writeup`, head: branch, base: "main", draft: true, body: `${action} ${title}.\n\nReview the Markdown and attachments, then mark ready and merge to publish.` }) });
+    return pr;
 }
