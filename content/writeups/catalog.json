@@ -1252,5 +1252,33 @@
     "archivePath": null,
     "readingMinutes": 2,
     "attachments": []
+  },
+  {
+    "slug": "overpass-quartermaster",
+    "title": "Quartermaster",
+    "category": "Pwn",
+    "difficulty": null,
+    "points": null,
+    "summary": "Turned stale freed-slot access into two tcache-poisoning stages: first to leak __environ, then to overwrite main's saved return address with a ret2libc ROP chain.",
+    "tags": [
+      "Heap Exploitation",
+      "Tcache Poisoning",
+      "Safe-Linking",
+      "ret2libc"
+    ],
+    "skills": [
+      "Pwntools",
+      "glibc Internals",
+      "Heap Metadata",
+      "ROP"
+    ],
+    "collection": "OVERPASS 2026",
+    "collectionId": "overpass-2026",
+    "date": "2026-11-20",
+    "solves": null,
+    "source": "content/writeups/overpass-quartermaster/README.md",
+    "format": "markdown",
+    "archivePath": null,
+    "readingMinutes": 9
   }
 ]
