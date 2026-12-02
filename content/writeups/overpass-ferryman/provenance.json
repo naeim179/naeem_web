@@ -1,0 +1,15 @@
+{
+  "sourceUploads": [
+    "ferryman.zip",
+    "ferryman_writeup.docx"
+  ],
+  "sourceUploadsSHA256": {
+    "ferryman.zip": "0293c081a994fd308f8d3e3fcc2b7f7b7350d0b273056c7eb57671aa29a6899a",
+    "ferryman_writeup.docx": "3ee76abf46476d6b9c887011a77c712a6ce176dbbc6eb78045d2de0c1cdfabb8"
+  },
+  "preservedFilesSHA256": {},
+  "notes": [
+    "The source report describes the stack overflow, binary hardening, and flag.",
+    "The supplied files were reviewed statically. The published Word edition is derived from the Markdown article."
+  ]
+}

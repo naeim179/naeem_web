@@ -1252,5 +1252,38 @@
     "archivePath": null,
     "readingMinutes": 2,
     "attachments": []
+  },
+  {
+    "slug": "overpass-ferryman",
+    "title": "Ferryman",
+    "category": "Pwn",
+    "difficulty": null,
+    "points": null,
+    "summary": "An oversized input exposes a stack buffer overflow in the Ferryman challenge.",
+    "tags": [
+      "Stack buffer overflow",
+      "Memory safety",
+      "Binary hardening"
+    ],
+    "skills": [
+      "Binary analysis",
+      "Input validation",
+      "Defensive engineering"
+    ],
+    "collection": "OVERPASS 2026",
+    "collectionId": "overpass-2026",
+    "date": "2026-11-20",
+    "solves": null,
+    "source": "content/writeups/overpass-ferryman/README.md",
+    "format": "markdown",
+    "archivePath": null,
+    "readingMinutes": 2,
+    "attachments": [
+      {
+        "name": "Ferryman_Writeup.docx",
+        "note": "Formatted Word edition of this writeup.",
+        "order": 1
+      }
+    ]
   }
 ]
