@@ -1252,5 +1252,38 @@
     "archivePath": null,
     "readingMinutes": 2,
     "attachments": []
+  },
+  {
+    "slug": "overpass-quartermaster",
+    "title": "Quartermaster",
+    "category": "Pwn",
+    "difficulty": null,
+    "points": null,
+    "summary": "A stale heap reference exposes an object-lifetime bug in the Quartermaster challenge.",
+    "tags": [
+      "Use-after-free",
+      "Memory safety",
+      "Heap"
+    ],
+    "skills": [
+      "Binary analysis",
+      "Object lifetime",
+      "Defensive engineering"
+    ],
+    "collection": "OVERPASS 2026",
+    "collectionId": "overpass-2026",
+    "date": "2026-11-20",
+    "solves": null,
+    "source": "content/writeups/overpass-quartermaster/README.md",
+    "format": "markdown",
+    "archivePath": null,
+    "readingMinutes": 2,
+    "attachments": [
+      {
+        "name": "Quartermaster_Writeup.docx",
+        "note": "Formatted Word edition of this writeup.",
+        "order": 1
+      }
+    ]
   }
 ]

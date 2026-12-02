@@ -1,0 +1,17 @@
+{
+  "sourceUploads": [
+    "quartermaster.zip",
+    "quartermaster_solve.py",
+    "Quartermaster_CTF_Writeup.docx"
+  ],
+  "sourceUploadsSHA256": {
+    "quartermaster.zip": "39e7a403767fb0c68b33e5ca85258416ed23768b2e217bba2cb45f063ec2acf7",
+    "quartermaster_solve.py": "889d1b8fddc36d5c76e247e6aaf16a2696bd572839e368b99fd4ece396edb4e8",
+    "Quartermaster_CTF_Writeup.docx": "b153433a21e90b03c4982aed5cc291fe82c0164ab7dfd6f1aae8723e05cf2f50"
+  },
+  "preservedFilesSHA256": {},
+  "notes": [
+    "The source report documents the challenge result, flag, use-after-free, and binary hardening.",
+    "The files were reviewed statically. The published Word edition is derived from the Markdown article."
+  ]
+}
