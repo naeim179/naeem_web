@@ -1,0 +1,15 @@
+{
+  "sourceUploads": [
+    "apothecary.zip",
+    "apothecary_PWN_Writeup.docx"
+  ],
+  "sourceUploadsSHA256": {
+    "apothecary.zip": "63f29811d12a80bdc02b6490ef33968603dd4743e5715771be4a887959bc1eeb",
+    "apothecary_PWN_Writeup.docx": "1753472636659c7799ebba725a172bee79064e1d9536befefa3bb883a9d4e0de"
+  },
+  "preservedFilesSHA256": {},
+  "notes": [
+    "The source report documents the stack buffer overflow, binary hardening, and flag.",
+    "The supplied files were reviewed statically. The published Word edition is derived from the Markdown article."
+  ]
+}
